@@ -9,7 +9,7 @@ A clean, production-grade **Next.js (App Router)** starter for a pet-owner veter
 - **Multi-pet management:** add, view, edit, remove pets
 - **Appointments:** book and manage appointments (status updates)
 - **Prescriptions & history:** track medications/visit records
-- **AI assistant:** chat UI with task-aware prompts
+- **AI assistant:** task-aware chat with pet context, file attachments, text-record excerpts, and voice dictation
 - **Multi-provider AI service:** NVIDIA NIM (`build.nvidia`), OpenRouter, OpenAI fallback, and a local mock provider
 - **Dynamic model refresh:** `/api/models/refresh` fetches provider model catalogs
 - **Task-aware model suggestion:** heuristic suggestions for triage, care plans, prescription Q&A, and summaries
@@ -99,6 +99,9 @@ See `.env.example` for the full list. Key variables:
 - `GET/POST /api/models/refresh` - read catalog / refresh model catalogs (supports task suggestion)
 - `GET/POST /api/ai/settings` - read/save active provider+model
 - `POST /api/ai/chat` - run task-aware chat completion
+- `POST /api/ai/transcribe` - transcribe MediaRecorder fallback audio (requires `OPENAI_API_KEY`)
+
+The AI Assistant accepts TXT, MD, CSV, JSON, PDF, PNG, JPG, JPEG, and WebP files up to 5 MB each. Readable text is extracted in the browser and included with the prompt; PDF and image contents are not extracted. SpeechRecognition runs in the browser when available. If unavailable, recorded audio is sent to OpenAI for transcription after recording stops, using `OPENAI_API_KEY`.
 
 ## Local Data Storage
 

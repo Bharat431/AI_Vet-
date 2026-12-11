@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import AssistantComposer from '@/components/ai/AssistantComposer';
 
 const TASKS = [
   { value: 'triage_notes', label: 'Triage notes (symptoms & red flags)' },
@@ -20,7 +21,6 @@ export default function AIAssistantPage() {
   const [messages, setMessages] = useState([
     { role: 'assistant', content: 'Hello. I can help organize symptom notes, create care checklists, and explain prescription instructions in plain language. I am a non-diagnostic assistant. If symptoms are severe or urgent, contact a veterinarian or emergency clinic.' },
   ]);
-  const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [suggestion, setSuggestion] = useState(null);
@@ -177,16 +177,14 @@ export default function AIAssistantPage() {
     };
   }
 
-  async function sendMessage(e) {
-    e.preventDefault();
-    const text = input.trim();
+  async function sendMessage(message) {
+    const text = String(message || '').trim();
     if (!text || sending) return;
     setError('');
     setSending(true);
 
     const nextMessages = [...messages, { role: 'user', content: text }];
     setMessages(nextMessages);
-    setInput('');
 
     try {
       const res = await fetch('/api/ai/chat', {
@@ -370,27 +368,7 @@ export default function AIAssistantPage() {
             )}
           </div>
 
-          <form className="chat-composer" onSubmit={sendMessage}>
-            <div className="chat-input-wrap">
-              <label htmlFor="chat-input" style={{ position: 'absolute', left: '-9999px' }}>Message</label>
-              <textarea
-                id="chat-input"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Describe symptoms, ask about a prescription, or request a care checklist..."
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    sendMessage(e);
-                  }
-                }}
-              />
-              <div className="help-text">Press Enter to send, Shift+Enter for a new line. Responses are non-diagnostic; for emergencies contact a vet immediately.</div>
-            </div>
-            <button type="submit" className="btn btn-primary" disabled={sending || !input.trim()}>
-              {sending ? 'Sending...' : 'Send'}
-            </button>
-          </form>
+          <AssistantComposer activePet={activePet} sending={sending} onSend={sendMessage} />
         </div>
       </div>
     </div>

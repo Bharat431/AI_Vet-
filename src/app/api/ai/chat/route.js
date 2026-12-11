@@ -48,7 +48,7 @@ export async function POST(request) {
       .filter((m) => isPlainObject(m) && typeof m.content === 'string' && typeof m.role === 'string')
       .map((m) => ({
         role: ['user', 'assistant'].includes(m.role) ? m.role : 'user',
-        content: limitText(m.content, 4000),
+        content: limitText(m.content, 12000),
       }))
       .filter((m) => m.content.trim().length > 0)
       .slice(-12);

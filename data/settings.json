@@ -1,0 +1,17 @@
+﻿{
+  "ai": {
+    "activeProvider": "mock",
+    "activeModel": "vet-mock-general",
+    "modelCatalog": {
+      "nvidia": [],
+      "openrouter": [],
+      "openai": [],
+      "mock": [
+        { "id": "vet-mock-triage", "name": "Vet Mock (Triage)", "provider": "mock" },
+        { "id": "vet-mock-general", "name": "Vet Mock (General)", "provider": "mock" }
+      ]
+    },
+    "lastRefreshedAt": null
+  }
+}
+

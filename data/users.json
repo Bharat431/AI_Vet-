@@ -5,5 +5,23 @@
     "email": "xyz@gmail.com",
     "passwordHash": "scrypt:cc52938e2ab5583f26711352fc4ae797:38e42c4cdf65d9ff1325bdcd7b294189299f4e833c54418ab62286bf797324a7c7a91463307826ff4f0ced5f78507a56678bc612353a85ad33995429c5bf46d9",
     "createdAt": "2026-12-11T09:35:07.063Z"
+  },
+  {
+    "id": "usr_scm3sz1gcjgk",
+    "name": "demo",
+    "email": "xyz1@gmail.com",
+    "phone": "",
+    "city": "",
+    "passwordHash": "scrypt:587c7f85709c0f35c628ce1308d054bb:665484141f631bbf0754cad8adf4925caa289900c1f6a4ba2ee01051ef962ee6c4225bf222fd928f215c1286d898ed521307877c9854c9ed8a6d869c36a59055",
+    "createdAt": "2026-12-11T11:50:30.788Z"
+  },
+  {
+    "id": "usr_j8ychevca9sw",
+    "name": "bharat",
+    "email": "abc@gmail.com",
+    "phone": "",
+    "city": "",
+    "passwordHash": "scrypt:6eac873a1ee7c3482bf369ebb5b451e3:cfdcc59c32d848cd53882eea3a7f7d906ae6aa17cf5ea0da73a70085339c8eb2355cec29c7c6d7723d5afcf3736a4a96074a44fac9cd37c154266ddd95715f43",
+    "createdAt": "2026-12-11T12:16:44.576Z"
   }
 ]

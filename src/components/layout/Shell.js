@@ -18,7 +18,7 @@ function initials(name = '') {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('') || 'PO';
 }
 
-export function Sidebar({ user, onLogout, onSwitchOwner, collapsed, onToggleCollapse, mobileOpen, onCloseMobile }) {
+export function Sidebar({ user, onLogout, onSwitchOwner, logoutError, loggingOut, collapsed, onToggleCollapse, mobileOpen, onCloseMobile }) {
   const pathname = usePathname();
   const [profiles, setProfiles] = useState([]);
   const [switching, setSwitching] = useState(false);
@@ -108,22 +108,22 @@ export function Sidebar({ user, onLogout, onSwitchOwner, collapsed, onToggleColl
                 <span style={{ width: 16, display: 'inline-flex' }}>{collapsed ? '»' : '«'}</span>
                 <span>{collapsed ? 'Expand sidebar' : 'Collapse sidebar'}</span>
               </button>
-              <button type="button" className="menu-item danger" onClick={onLogout}>
-                <LogoutIcon className="nav-icon" style={{ width: 16, height: 16 }} />
-                <span>Sign out</span>
-              </button>
             </div>
           </div>
         )}
 
-        <button type="button" className="user-menu-trigger" onClick={() => setMenuOpen((v) => !v)} aria-haspopup="menu" aria-expanded={menuOpen} aria-label="Open user menu">
+        <button type="button" className="sidebar-profile" onClick={() => setMenuOpen((v) => !v)} aria-haspopup="menu" aria-expanded={menuOpen} aria-label={`User options for ${user?.name || 'Pet Owner'}`} title={collapsed ? 'Profile options' : undefined}>
           <span className="avatar" aria-hidden="true">{initials(user?.name)}</span>
           <span className="user-meta">
             <span className="user-name">{user?.name || 'Pet Owner'}</span>
             <span className="user-email">{user?.email || ''}</span>
           </span>
-          <svg className="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" style={{ color: 'var(--text-muted)', flex: '0 0 16px' }}><polyline points="6 9 12 15 18 9"/></svg>
         </button>
+        <button type="button" className="sidebar-logout" onClick={onLogout} disabled={loggingOut} aria-label="Log out" title={collapsed ? 'Log out' : undefined}>
+          <LogoutIcon className="nav-icon" style={{ width: 16, height: 16 }} />
+          <span className="sidebar-logout-label">{loggingOut ? 'Logging out...' : 'Log out'}</span>
+        </button>
+        {logoutError ? <p className="sidebar-logout-error" role="alert">{logoutError}</p> : null}
       </div>
     </aside>
   );

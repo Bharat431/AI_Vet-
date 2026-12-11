@@ -1,8 +1,9 @@
-﻿import * as nvidia from './providers/nvidia';
+import * as nvidia from './providers/nvidia';
 import * as openrouter from './providers/openrouter';
 import * as openai from './providers/openai';
 import * as mock from './providers/mock';
 import { getSettings, updateSettings } from '@/lib/data';
+import { cacheGet, cacheGetStale, cacheSet } from '@/lib/server/cache';
 
 /**
  * AI service facade (server-only).
@@ -20,6 +21,7 @@ import { getSettings, updateSettings } from '@/lib/data';
 
 const PROVIDERS = { nvidia, openrouter, openai, mock };
 const REAL_PROVIDERS = ['nvidia', 'openrouter', 'openai'];
+const MODEL_CACHE_TTL_MS = Math.max(60_000, Number(process.env.AI_MODEL_CACHE_TTL_MS || 10 * 60 * 1000));
 
 export const VET_TASKS = {
   triage_notes: {
@@ -115,8 +117,14 @@ export async function setSelection({ provider, modelId, task }) {
  * Refresh model catalogs. For provider='all' (default) refreshes nvidia/openrouter/openai.
  * The mock provider is included only when explicitly requested.
  */
-export async function refreshModelCatalog({ provider = 'all' } = {}) {
+export async function refreshModelCatalog({ provider = 'all', force = false } = {}) {
   const targets = provider === 'all' ? [...REAL_PROVIDERS] : [provider];
+  const cacheKey = `models:${provider}`;
+  if (!force) {
+    const cached = cacheGet(cacheKey);
+    if (cached) return cached;
+  }
+
   const results = {};
   const meta = {};
 
@@ -139,12 +147,12 @@ export async function refreshModelCatalog({ provider = 'all' } = {}) {
         refreshedAt: new Date().toISOString(),
       };
     } catch (err) {
-      // Graceful fallback: keep an empty/curated result and expose the error as meta.
+      // Graceful fallback: keep an empty/curated result and expose safe error text.
       results[name] = [];
       meta[name] = {
         source: 'error',
         configured: isProviderConfigured(name),
-        warning: err?.message || 'Failed to fetch models',
+        warning: String(err?.message || 'Failed to fetch models').slice(0, 300),
         count: 0,
         refreshedAt: new Date().toISOString(),
       };
@@ -161,27 +169,22 @@ export async function refreshModelCatalog({ provider = 'all' } = {}) {
     ...current,
     ai: {
       ...current.ai,
-      modelCatalog: {
-        ...(current.ai?.modelCatalog || {}),
-        ...results,
-      },
-      catalogMeta: {
-        ...(current.ai?.catalogMeta || {}),
-        ...meta,
-      },
+      modelCatalog: { ...(current.ai?.modelCatalog || {}), ...results },
+      catalogMeta: { ...(current.ai?.catalogMeta || {}), ...meta },
       lastRefreshedAt: new Date().toISOString(),
     },
   }));
 
   const catalog = pickPublicCatalog(settings.ai.modelCatalog);
-  const suggestions = buildSuggestionsForAllTasks(catalog);
-
-  return {
+  const payload = {
     catalog,
     catalogMeta: settings.ai.catalogMeta || {},
     lastRefreshedAt: settings.ai.lastRefreshedAt,
-    suggestions,
+    suggestions: buildSuggestionsForAllTasks(catalog),
   };
+  cacheSet(cacheKey, payload, MODEL_CACHE_TTL_MS);
+  if (provider === 'all') cacheSet('models:all', payload, MODEL_CACHE_TTL_MS);
+  return payload;
 }
 
 /** Return catalog grouped/tagged by provider (nvidia/openrouter/openai). */
@@ -222,6 +225,14 @@ export function buildSuggestionsForAllTasks(catalog = {}) {
     care_checklist: suggestModelForTask({ task: 'care_checklist', catalog }).suggestion,
     prescription_explainer: suggestModelForTask({ task: 'prescription_explainer', catalog }).suggestion,
   };
+}
+
+/**
+ * Convenience helper for route handlers that already have a catalog loaded.
+ * Kept synchronous so it can be used while assembling API responses.
+ */
+export function getSuggestions(catalog = {}) {
+  return buildSuggestionsForAllTasks(catalog);
 }
 
 /**
@@ -443,7 +454,7 @@ function buildUserPrompt(prompt, petContext, task) {
 }
 
 function sanitizePetContext(petContext) {
-  // Only pass through expected, non-sensitive fields. Avoid dumping arbitrary objects.
+  // Only pass through expected, non-sensitive fields. Avoid dumping arbitrary objects / secrets.
   const allowed = [
     'name', 'species', 'breed', 'age', 'weight', 'sex', 'symptoms', 'conditions', 'medications', 'notes', 'allergies',
     // Selected prescription/history record context (when provided by the UI).
@@ -452,7 +463,9 @@ function sanitizePetContext(petContext) {
   ];
   const out = {};
   for (const key of allowed) {
-    if (petContext[key] !== undefined) out[key] = String(petContext[key]).slice(0, 500);
+    if (petContext[key] === undefined || petContext[key] === null) continue;
+    const val = String(petContext[key]).replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, 300);
+    if (val) out[key] = val;
   }
   return out;
 }

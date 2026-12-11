@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Shared helpers for OpenAI-compatible chat/completions providers.
  * NVIDIA NIM and OpenRouter both expose OpenAI-style endpoints.
  *

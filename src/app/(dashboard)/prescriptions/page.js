@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useMemo, useState } from 'react';
 import { formatDate } from '@/lib/utils';
@@ -128,7 +128,8 @@ export default function PrescriptionsPage() {
     await load();
   }
 
-  const activePet = pets.find((p) => p.id === form.petId) || pets.find((p) => p.id === (typeof window !== 'undefined' ? localStorage.getItem('aivet_selected_pet_id') : '')) || null;
+  // Avoid reading localStorage during render (SSR/hydration). load() restores selected pet into form state.
+  const activePet = pets.find((p) => p.id === form.petId) || null;
 
   async function askAi() {
     const prompt = aiPrompt.trim();
@@ -177,6 +178,7 @@ export default function PrescriptionsPage() {
     <div>
       <div className="page-header">
         <div>
+          <p style={{ color: 'var(--accent-text)', fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 8 }}>Care records</p>
           <h1 className="page-title">Prescriptions & History</h1>
           <p className="page-subtitle">Log prescriptions and visit/medical history per pet. Use the AI panel for plain-language help (non-diagnostic).</p>
         </div>
@@ -356,7 +358,7 @@ export default function PrescriptionsPage() {
                               {r.status === 'Active' ? (
                                 <button className="btn btn-ghost btn-sm" onClick={() => markCompleted(r.id)}>Complete</button>
                               ) : null}
-                              <button className="btn btn-ghost btn-sm" onClick={() => removeRecord(r.id)} style={{ color: '#D9898C' }}>Delete</button>
+                              <button className="btn btn-ghost btn-sm" onClick={() => removeRecord(r.id)} style={{ color: 'var(--accent-text)' }}>Delete</button>
                             </div>
                           </td>
                         </tr>

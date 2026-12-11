@@ -1,4 +1,4 @@
-﻿# AI Vet Task
+# AI Vet Task
 
 A clean, production-grade **Next.js (App Router)** starter for a pet-owner veterinary portal with multi-provider AI inference support.
 

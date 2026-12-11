@@ -1,6 +1,22 @@
-﻿import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/server';
 import { runChat, getSelection } from '@/lib/ai/service';
+import { readJsonBody, getClientIp, safeErrorMessage } from '@/lib/server/http';
+import { checkRateLimit, rateLimitError } from '@/lib/server/rateLimit';
+import { asTrimmedString, asEnum, isPlainObject, limitText } from '@/lib/server/validate';
+
+const TASKS = ['triage_notes', 'care_checklist', 'prescription_explainer'];
+const PROVIDERS = ['nvidia', 'openrouter', 'openai', 'mock'];
+
+function sanitizePetContext(ctx) {
+  if (!isPlainObject(ctx)) return null;
+  const out = {};
+  const allowed = ['name','species','breed','age','weight','conditions','notes','allergies','recordType','recordMedication','recordDosage','recordSchedule','recordInstructions','recordVisitSummary','recordStatus','recordDate','recordPrescribedBy','recordClinic'];
+  for (const k of allowed) {
+    if (ctx[k] !== undefined && ctx[k] !== null && String(ctx[k]).trim() !== '') out[k] = limitText(ctx[k], 300);
+  }
+  return Object.keys(out).length ? out : null;
+}
 
 /**
  * Chat endpoint used by the AI Assistant UI.
@@ -12,18 +28,30 @@ export async function POST(request) {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {
-    const body = await request.json();
+    // Rate limit expensive AI endpoint (per user + IP).
+    const ip = getClientIp(request);
+    const rl = checkRateLimit(`ai:chat:${user.id}:${ip}`, { limit: 20, windowMs: 10 * 60 * 1000 });
+    if (!rl.ok) {
+      const e = rateLimitError(rl, 'AI rate limit reached. Please wait before trying again.');
+      return NextResponse.json(e.body, { status: e.status, headers: e.headers });
+    }
+
+    const body = await readJsonBody(request, { maxBytes: 40 * 1024 });
     const messages = Array.isArray(body.messages) ? body.messages : [];
-    const task = body.task || 'triage_notes';
-    const provider = body.provider; // optional override
-    const model = body.model || body.modelId; // optional override
-    const petContext = body.petContext && typeof body.petContext === 'object' ? body.petContext : null;
-    const recordContext = body.recordContext && typeof body.recordContext === 'object' ? body.recordContext : null;
+    const task = asEnum(body.task || 'triage_notes', TASKS, 'triage_notes');
+    const provider = body.provider ? asEnum(body.provider, PROVIDERS, null) : undefined;
+    const model = asTrimmedString(body.model || body.modelId, { max: 120, allowEmpty: true }) || undefined;
+    const petContext = sanitizePetContext(body.petContext);
+    const recordContext = sanitizePetContext(body.recordContext);
 
     const trimmed = messages
-      .filter((m) => m && typeof m.content === 'string' && typeof m.role === 'string')
-      .map((m) => ({ role: m.role, content: m.content.slice(0, 8000) }))
-      .slice(-20);
+      .filter((m) => isPlainObject(m) && typeof m.content === 'string' && typeof m.role === 'string')
+      .map((m) => ({
+        role: ['user', 'assistant'].includes(m.role) ? m.role : 'user',
+        content: limitText(m.content, 4000),
+      }))
+      .filter((m) => m.content.trim().length > 0)
+      .slice(-12);
 
     if (trimmed.length === 0) {
       return NextResponse.json({ error: 'At least one message is required.' }, { status: 400 });
@@ -34,10 +62,7 @@ export async function POST(request) {
 
     return NextResponse.json({
       ok: true,
-      reply: {
-        role: 'assistant',
-        content: result.content,
-      },
+      reply: { role: 'assistant', content: result.content },
       meta: {
         provider: result.provider,
         model: result.model,
@@ -57,8 +82,8 @@ export async function POST(request) {
     return NextResponse.json(
       {
         error: isRateLimited
-          ? 'The AI provider is rate-limited right now (free tier). Please wait a moment and try again.'
-          : (err?.message || 'AI request failed.'),
+          ? 'The AI provider is rate-limited right now. Please wait a moment and try again.'
+          : safeErrorMessage(err, 'AI request failed.'),
         code: isRateLimited ? 'rate_limited' : 'ai_error',
       },
       { status }

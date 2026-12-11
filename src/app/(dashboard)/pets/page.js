@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useState } from 'react';
 
@@ -129,6 +129,7 @@ export default function PetsPage() {
     <div>
       <div className="page-header">
         <div>
+          <p style={{ color: 'var(--accent-text)', fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 8 }}>Pet profiles</p>
           <h1 className="page-title">My Pets</h1>
           <p className="page-subtitle">Manage profiles for each of your pets. Select a pet to use across appointments and records.</p>
         </div>
@@ -148,26 +149,28 @@ export default function PetsPage() {
         </div>
       </div>
 
-      {selectedPet && (
-        <div className="card" style={{ marginBottom: 20, borderColor: 'rgba(229,72,77,0.25)' }}>
-          <div className="card-body" style={{ padding: 16 }}>
-            <div className="spread">
-              <div>
-                <div className="small muted" style={{ marginBottom: 4 }}>Active pet</div>
-                <div style={{ fontSize: 16, fontWeight: 650 }}>{selectedPet.name}</div>
-                <div className="small muted">{[selectedPet.species, selectedPet.breed].filter(Boolean).join(' · ') || 'No species/breed set'}</div>
-              </div>
-              <div className="row">
-                <span className="badge badge-accent">Selected</span>
-                <button className="btn btn-secondary btn-sm" onClick={() => openEdit(selectedPet)}>Edit</button>
+      <div className="split-layout">
+        <div className="stack-gap">
+          {selectedPet && (
+            <div className="card" style={{ borderColor: 'rgba(229,72,77,0.25)' }}>
+              <div className="card-body" style={{ padding: 16 }}>
+                <div className="spread">
+                  <div>
+                    <div className="small muted" style={{ marginBottom: 4 }}>Active pet</div>
+                    <div style={{ fontSize: 16, fontWeight: 650 }}>{selectedPet.name}</div>
+                    <div className="small muted">{[selectedPet.species, selectedPet.breed].filter(Boolean).join(' · ') || 'No species/breed set'}</div>
+                  </div>
+                  <div className="row">
+                    <span className="badge badge-accent">Selected</span>
+                    <button className="btn btn-secondary btn-sm" onClick={() => openEdit(selectedPet)}>Edit</button>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          )}
 
-      {showForm && (
-        <div className="card" style={{ marginBottom: 20 }}>
+          {showForm ? (
+            <div className="card">
           <div className="card-header">
             <h2 className="card-title">{editing ? 'Edit pet' : 'Add a new pet'}</h2>
             <button className="btn btn-ghost btn-sm" onClick={() => { setShowForm(false); setEditing(null); }}>Cancel</button>
@@ -216,13 +219,23 @@ export default function PetsPage() {
             </form>
           </div>
         </div>
-      )}
-
-      <div className="card">
-        <div className="card-header">
-          <h2 className="card-title">Pet profiles</h2>
-          <span className="small muted">{pets.length} {pets.length === 1 ? 'pet' : 'pets'}</span>
+          ) : (
+            <div className="card">
+              <div className="card-body">
+                <h2 className="card-title" style={{ marginBottom: 6 }}>Add a pet profile</h2>
+                <p className="small muted" style={{ marginBottom: 14 }}>Create a profile to track appointments, prescriptions, and care notes.</p>
+                <button className="btn btn-primary" onClick={openCreate}>Add pet</button>
+              </div>
+            </div>
+          )}
         </div>
+
+        <div>
+          <div className="card">
+            <div className="card-header">
+              <h2 className="card-title">Pet profiles</h2>
+              <span className="small muted">{pets.length} {pets.length === 1 ? 'pet' : 'pets'}</span>
+            </div>
         <div className="card-body" style={{ paddingTop: 8 }}>
           {loading ? (
             <div className="muted">Loading pets...</div>
@@ -233,9 +246,9 @@ export default function PetsPage() {
               <button className="btn btn-primary btn-sm" onClick={openCreate}>Add a pet</button>
             </div>
           ) : (
-            <div className="grid grid-2">
+            <div className="grid-cards">
               {pets.map((pet) => (
-                <div key={pet.id} className="card" style={{ background: '#141920', borderColor: pet.id === selectedPetId ? 'rgba(229,72,77,0.35)' : '#262E39' }}>
+                <div key={pet.id} className="card" style={{ background: 'var(--surface-raised)', borderColor: pet.id === selectedPetId ? 'var(--accent-border)' : 'var(--border)' }}>
                   <div className="card-body">
                     <div className="spread" style={{ marginBottom: 12, gap: 12 }}>
                       <div>
@@ -255,13 +268,15 @@ export default function PetsPage() {
                     <div className="row">
                       <button className="btn btn-secondary btn-sm" onClick={() => persistSelected(pet.id)}>{pet.id === selectedPetId ? 'Selected' : 'Select'}</button>
                       <button className="btn btn-secondary btn-sm" onClick={() => openEdit(pet)}>Edit</button>
-                      <button className="btn btn-ghost btn-sm" onClick={() => onDelete(pet)} style={{ color: '#D9898C' }}>Remove</button>
+                      <button className="btn btn-ghost btn-sm" onClick={() => onDelete(pet)} style={{ color: 'var(--accent-text)' }}>Remove</button>
                     </div>
                   </div>
                 </div>
               ))}
             </div>
           )}
+          </div>
+          </div>
         </div>
       </div>
     </div>

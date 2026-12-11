@@ -1,4 +1,4 @@
-﻿import { readJsonFile, writeJsonFile, updateJsonFile } from './store';
+import { readJsonFile, writeJsonFile, updateJsonFile } from './store';
 import { uid } from '@/lib/utils';
 
 /**
@@ -85,7 +85,9 @@ export async function listUsers() {
 
 export async function findUserByEmail(email) {
   const users = await listUsers();
-  return users.find((u) => u.email.toLowerCase() === String(email).toLowerCase()) || null;
+  const normalized = String(email || '').trim().toLowerCase();
+  if (!normalized) return null;
+  return users.find((u) => String(u.email || '').trim().toLowerCase() === normalized) || null;
 }
 
 export async function findUserById(id) {
@@ -97,7 +99,7 @@ export async function createUser({ name, email, passwordHash, phone = '', city =
   const user = {
     id: uid('usr'),
     name,
-    email: String(email).toLowerCase(),
+    email: String(email || '').trim().toLowerCase(),
     phone: String(phone || '').trim(),
     city: String(city || '').trim(),
     passwordHash,

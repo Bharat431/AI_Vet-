@@ -1,4 +1,4 @@
-﻿import { listOpenAICompatibleModels, chatOpenAICompatible } from './openaiCompatible';
+import { listOpenAICompatibleModels, chatOpenAICompatible } from './openaiCompatible';
 
 /**
  * NVIDIA NIM (build.nvidia.com) provider adapter.

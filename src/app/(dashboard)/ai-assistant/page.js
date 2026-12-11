@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useMemo, useState } from 'react';
 
@@ -203,9 +203,10 @@ export default function AIAssistantPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const msg = data.error || 'AI request failed.';
+        const retry = data.retryAfterSec ? ` Retry in about ${data.retryAfterSec}s.` : '';
+        const msg = (data.error || 'AI request failed.') + retry;
         setError(msg);
-        setMessages((prev) => [...prev, { role: 'assistant', content: `I couldn't complete that request. ${msg}${data.code === 'rate_limited' ? ' You can wait and retry, or switch provider/model.' : ''}` }]);
+        setMessages((prev) => [...prev, { role: 'assistant', content: `I couldn't complete that request. ${msg}${data.code === 'rate_limited' ? ' You can also switch provider/model.' : ''}` }]);
         return;
       }
       const source = data.meta?.source;
@@ -231,6 +232,7 @@ export default function AIAssistantPage() {
     <div>
       <div className="page-header">
         <div>
+          <p style={{ color: 'var(--accent-text)', fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 8 }}>Care guidance</p>
           <h1 className="page-title">AI Assistant</h1>
           <p className="page-subtitle">Non-diagnostic guidance for pet owners. For urgent symptoms, contact a veterinarian or emergency clinic.</p>
         </div>

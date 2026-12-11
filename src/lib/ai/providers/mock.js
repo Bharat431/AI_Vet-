@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Mock provider so the app works locally with no API keys.
  * It returns safe, clearly-labeled demo guidance (not a diagnosis).
  */

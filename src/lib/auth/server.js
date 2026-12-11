@@ -1,4 +1,4 @@
-﻿import { cookies } from 'next/headers';
+import { cookies } from 'next/headers';
 import { verifySessionToken, getSessionCookieName } from './session';
 import { findUserById } from '@/lib/data';
 

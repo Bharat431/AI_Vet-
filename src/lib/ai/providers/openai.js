@@ -1,4 +1,4 @@
-﻿import { listOpenAICompatibleModels, chatOpenAICompatible } from './openaiCompatible';
+import { listOpenAICompatibleModels, chatOpenAICompatible } from './openaiCompatible';
 
 const provider = 'openai';
 

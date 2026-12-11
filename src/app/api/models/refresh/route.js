@@ -1,30 +1,40 @@
-﻿import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/server';
-import { refreshModelCatalog, getSelection, isProviderConfigured, suggestModelForTask } from '@/lib/ai/service';
+import { getModelCatalog, getSuggestions, getSelection, refreshModelCatalog } from '@/lib/ai/service';
 import { getSettings } from '@/lib/data';
+import { readJsonBody, getClientIp, safeErrorMessage } from '@/lib/server/http';
+import { checkRateLimit, rateLimitError } from '@/lib/server/rateLimit';
+import { asEnum } from '@/lib/server/validate';
 
-/**
- * Legacy-compatible endpoint (kept for the existing UI).
- * New code should prefer GET /api/models and POST /api/models/refresh.
- */
+const PROVIDERS = ['all', 'nvidia', 'openrouter', 'openai'];
+
+async function buildResponse() {
+  const catalog = await getModelCatalog();
+  const settings = await getSettings();
+  const selection = await getSelection();
+  return {
+    ...catalog,
+    lastRefreshedAt: settings.ai.lastRefreshedAt || null,
+    suggestions: getSuggestions(catalog.catalog),
+    selection,
+  };
+}
+
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const settings = await getSettings();
-  const selection = await getSelection();
+  const data = await buildResponse();
   return NextResponse.json({
-    active: { provider: selection.provider, model: selection.modelId, task: selection.task },
-    selection,
-    catalog: settings.ai?.modelCatalog || {},
-    catalogMeta: settings.ai?.catalogMeta || {},
-    lastRefreshedAt: settings.ai?.lastRefreshedAt || null,
-    providers: {
-      nvidia: { configured: isProviderConfigured('nvidia') },
-      openrouter: { configured: isProviderConfigured('openrouter') },
-      openai: { configured: isProviderConfigured('openai') },
-      mock: { configured: true },
-    },
+    ok: true,
+    refreshedAt: data.lastRefreshedAt,
+    provider: 'all',
+    catalog: data.catalog || {},
+    providers: data.providers || {},
+    suggestions: data.suggestions || getSuggestions(data.catalog),
+    catalogMeta: data.catalogMeta || {},
+    lastRefreshedAt: data.lastRefreshedAt,
+    selection: data.selection,
   });
 }
 
@@ -33,30 +43,48 @@ export async function POST(request) {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {
-    const body = await request.json().catch(() => ({}));
-    const provider = body.provider || 'all'; // 'all' | 'nvidia' | 'openrouter' | 'openai'
-    const task = body.task || null;
-    const preferredProvider = body.preferredProvider || null;
-    const refreshed = await refreshModelCatalog({ provider });
-
-    // Back-compat: include a single `suggestion` when a task was requested (older UI expects this).
-    let suggestion = null;
-    if (task) {
-      suggestion = suggestModelForTask({
-        task,
-        catalog: refreshed.catalog,
-        preferredProvider: preferredProvider || (provider !== 'all' ? provider : null),
-      });
+    // Explicit rate limit for expensive refresh endpoint.
+    const rl = checkRateLimit(`models:refresh:${user.id}:${getClientIp(request)}`, { limit: 6, windowMs: 5 * 60 * 1000 });
+    if (!rl.ok) {
+      const e = rateLimitError(rl, 'Model refresh is rate-limited. Please wait before refreshing again.');
+      return NextResponse.json(e.body, { status: e.status, headers: e.headers });
     }
 
+    const body = await readJsonBody(request, { maxBytes: 2 * 1024 }).catch(() => ({}));
+    const provider = asEnum(body?.provider || 'all', PROVIDERS, 'all');
+
+    const refreshed = await refreshModelCatalog({ provider, force: true });
     return NextResponse.json({
       ok: true,
+      refreshedAt: refreshed.refreshedAt,
       provider,
-      ...refreshed,
-      suggestion,
-      selection: await getSelection(),
+      catalog: refreshed.catalog || {},
+      providers: refreshed.providers || {},
+      suggestions: refreshed.suggestions || getSuggestions(refreshed.catalog),
+      catalogMeta: refreshed.catalogMeta || {},
+      lastRefreshedAt: refreshed.refreshedAt,
+      selection: refreshed.selection,
     });
   } catch (err) {
-    return NextResponse.json({ error: 'Failed to refresh models.' }, { status: 500 });
+    // On provider failures, return stale catalog if available instead of hard failing.
+    try {
+      const fallback = await buildResponse();
+      if (fallback?.catalog && Object.keys(fallback.catalog).length > 0) {
+        return NextResponse.json({
+          ok: false,
+          error: safeErrorMessage(err, 'Model refresh failed; showing cached catalog.'),
+          code: 'refresh_fallback',
+          refreshedAt: fallback.lastRefreshedAt,
+          provider: 'all',
+          catalog: fallback.catalog || {},
+          providers: fallback.providers || {},
+          suggestions: fallback.suggestions || getSuggestions(fallback.catalog),
+          catalogMeta: fallback.catalogMeta || {},
+          lastRefreshedAt: fallback.lastRefreshedAt,
+          selection: fallback.selection,
+        }, { status: 200 });
+      }
+    } catch {}
+    return NextResponse.json({ error: safeErrorMessage(err, 'Failed to refresh model catalog.') }, { status: err?.status || 500 });
   }
 }

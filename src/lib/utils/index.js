@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Tiny utility helpers used across the app.
  * Kept dependency-free for a clean starter skeleton.
  */

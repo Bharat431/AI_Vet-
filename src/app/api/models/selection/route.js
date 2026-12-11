@@ -1,36 +1,44 @@
-﻿import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/server';
-import { getSelection, setSelection, isProviderConfigured, normalizeTask } from '@/lib/ai/service';
+import { getSelection, setSelection } from '@/lib/ai/service';
+import { readJsonBody, getClientIp, safeErrorMessage } from '@/lib/server/http';
+import { checkRateLimit, rateLimitError } from '@/lib/server/rateLimit';
+import { asEnum, asTrimmedString } from '@/lib/server/validate';
+
+const TASKS = ['triage_notes', 'care_checklist', 'prescription_explainer'];
+const PROVIDERS = ['nvidia', 'openrouter', 'openai', 'mock'];
 
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
   const selection = await getSelection();
-  return NextResponse.json({
-    selection, // { provider, modelId, task }
-    providers: {
-      nvidia: { configured: isProviderConfigured('nvidia') },
-      openrouter: { configured: isProviderConfigured('openrouter') },
-      openai: { configured: isProviderConfigured('openai') },
-      mock: { configured: true },
-    },
-  });
+  return NextResponse.json({ selection });
 }
 
 export async function POST(request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
   try {
-    const body = await request.json();
-    const provider = body?.provider;
-    const modelId = body?.modelId ?? body?.model ?? ''; // accept `model` for convenience
-    const task = normalizeTask(body?.task || 'triage_notes');
+    const rl = checkRateLimit(`models:select:${user.id}:${getClientIp(request)}`, { limit: 30, windowMs: 5 * 60 * 1000 });
+    if (!rl.ok) {
+      const e = rateLimitError(rl);
+      return NextResponse.json(e.body, { status: e.status, headers: e.headers });
+    }
+
+    const body = await readJsonBody(request, { maxBytes: 4 * 1024 });
+    const provider = asEnum(body.provider, PROVIDERS, null);
+    const modelId = asTrimmedString(body.modelId || body.model, { max: 120, allowEmpty: true }) || '';
+    const task = asEnum(body.task, TASKS, null);
+
+    if (!provider) return NextResponse.json({ error: 'Invalid provider.' }, { status: 400 });
+    if (!task) return NextResponse.json({ error: 'Invalid task.' }, { status: 400 });
+    if (body.modelId !== undefined && typeof body.modelId !== 'string' && typeof body.model !== 'string') {
+      return NextResponse.json({ error: 'Invalid modelId.' }, { status: 400 });
+    }
 
     const selection = await setSelection({ provider, modelId, task });
     return NextResponse.json({ ok: true, selection });
   } catch (err) {
-    return NextResponse.json({ error: err?.message || 'Failed to save model selection.' }, { status: 500 });
+    return NextResponse.json({ error: safeErrorMessage(err, 'Failed to save model selection.') }, { status: err?.status || 500 });
   }
 }

@@ -1,4 +1,4 @@
-﻿import crypto from 'crypto';
+import crypto from 'crypto';
 
 const COOKIE_NAME = 'aivet_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -73,11 +73,37 @@ export function getSessionCookieName() {
   return COOKIE_NAME;
 }
 
-export function getSessionCookieOptions() {
+function getRequestProtocol(request) {
+  if (!request) return '';
+  let urlProtocol = '';
+  try {
+    const url = new URL(request.url);
+    urlProtocol = url.protocol.replace(':', '').toLowerCase();
+    const host = url.hostname.toLowerCase();
+    // Never trust a proxy header to force Secure on a loopback HTTP request.
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1') return urlProtocol;
+  } catch {
+    return '';
+  }
+  // Honor reverse-proxy headers so HTTPS deployments behind a proxy still get
+  // a Secure cookie. Direct requests fall back to the request URL protocol.
+  const forwarded = request.headers?.get?.('x-forwarded-proto');
+  if (forwarded) return String(forwarded).split(',')[0].trim().toLowerCase();
+  return urlProtocol;
+}
+
+export function isSecureRequest(request) {
+  return getRequestProtocol(request) === 'https';
+}
+
+export function getSessionCookieOptions(request) {
+  // Only mark the cookie Secure when the current request is actually HTTPS.
+  // Setting Secure on http://localhost makes browsers silently drop the cookie,
+  // which leaves the user stuck on the login screen.
   return {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure: isSecureRequest(request),
     path: '/',
     maxAge: SESSION_TTL_SECONDS,
   };

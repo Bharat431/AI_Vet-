@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -6,6 +6,7 @@ import { formatDateTime } from '@/lib/utils';
 
 export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [pets, setPets] = useState([]);
   const [appointments, setAppointments] = useState([]);
   const [prescriptions, setPrescriptions] = useState([]);
@@ -14,16 +15,22 @@ export default function DashboardPage() {
   useEffect(() => {
     let mounted = true;
     (async () => {
+      setError('');
       try {
         const [pRes, aRes, rRes] = await Promise.all([
           fetch('/api/pets', { cache: 'no-store' }),
           fetch('/api/appointments', { cache: 'no-store' }),
           fetch('/api/prescriptions', { cache: 'no-store' }),
         ]);
+        // If session expired, force sign-in.
+        if ([pRes, aRes, rRes].some((r) => r.status === 401)) {
+          window.location.href = '/login';
+          return;
+        }
         const [pData, aData, rData] = await Promise.all([
-          pRes.ok ? pRes.json() : { pets: [] },
-          aRes.ok ? aRes.json() : { appointments: [] },
-          rRes.ok ? rRes.json() : { prescriptions: [] },
+          pRes.ok ? pRes.json().catch(() => ({ pets: [] })) : Promise.resolve({ pets: [] }),
+          aRes.ok ? aRes.json().catch(() => ({ appointments: [] })) : Promise.resolve({ appointments: [] }),
+          rRes.ok ? rRes.json().catch(() => ({ prescriptions: [] })) : Promise.resolve({ prescriptions: [] }),
         ]);
         if (!mounted) return;
         const petList = pData.pets || [];
@@ -34,6 +41,9 @@ export default function DashboardPage() {
         const next = petList.find((p) => p.id === stored)?.id || petList[0]?.id || '';
         setSelectedPetId(next);
         if (next && typeof window !== 'undefined') localStorage.setItem('aivet_selected_pet_id', next);
+        if (!pRes.ok || !aRes.ok || !rRes.ok) setError('Some dashboard data could not be loaded. Please refresh.');
+      } catch {
+        if (mounted) setError('Network error while loading dashboard data. Please refresh.');
       } finally {
         if (mounted) setLoading(false);
       }
@@ -88,10 +98,21 @@ export default function DashboardPage() {
 
   return (
     <div>
+      {error ? <div className="alert alert-error" role="alert" style={{ marginBottom: 16 }}>{error}</div> : null}
+      {loading ? (
+        <div className="card">
+          <div className="card-body">
+            <div className="skeleton skeleton-title" />
+            <div className="skeleton skeleton-line" style={{ width: '70%' }} />
+            <div className="skeleton skeleton-line" style={{ width: '55%' }} />
+          </div>
+        </div>
+      ) : null}
       <div className="page-header">
         <div>
+          <p style={{ color: 'var(--accent-text)', fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 8 }}>Owner dashboard</p>
           <h1 className="page-title">Overview</h1>
-          <p className="page-subtitle">A quick view of your pets, upcoming visits, and care records.</p>
+          <p className="page-subtitle">A clear view of your pets, upcoming visits, and care records.</p>
         </div>
         <div className="row">
           <Link href="/appointments" className="btn btn-secondary">Book appointment</Link>
@@ -99,11 +120,15 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: 20 }}>
+      <div className="card">
         <div className="card-body" style={{ padding: 16 }}>
-          <div className="spread" style={{ gap: 16, flexWrap: 'wrap' }}>
-            <div>
-              <div className="small muted" style={{ marginBottom: 4 }}>Active pet context</div>
+          <div className="spread" style={{ gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+              <div style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--accent-soft)', color: 'var(--accent)', border: '1px solid var(--accent-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 40px' }} aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><circle cx="7" cy="7" r="1.8"/><circle cx="17" cy="7" r="1.8"/><circle cx="4.5" cy="13" r="1.6"/><circle cx="19.5" cy="13" r="1.6"/><path d="M12 20c-2.6 0-5.2-1.8-5.2-4.3 0-2 1.7-3.3 3.3-3.8.7-.2 1.2-.8 1.9-.8s1.2.6 1.9.8c1.6.5 3.3 1.8 3.3 3.8 0 2.5-2.6 4.3-5.2 4.3z"/></svg>
+              </div>
+              <div>
+                <div className="small muted" style={{ marginBottom: 4 }}>Active pet context</div>
               {activePet ? (
                 <>
                   <div style={{ fontSize: 18, fontWeight: 650 }}>{activePet.name}</div>
@@ -116,6 +141,7 @@ export default function DashboardPage() {
               ) : (
                 <div className="muted">No pet selected yet. Add a pet to personalize the dashboard and AI assistant.</div>
               )}
+              </div>
             </div>
             <div className="row">
               <select
@@ -133,7 +159,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="grid grid-4" style={{ marginBottom: 20 }}>
+      <div className="grid grid-4">
         <StatCard label="Registered pets" value={loading ? '-' : stats.pets} meta="Profiles you manage" />
         <StatCard label="Upcoming appointments" value={loading ? '-' : stats.upcoming} meta={selectedPetId ? 'For active pet' : 'All pets'} />
         <StatCard label="Active prescriptions" value={loading ? '-' : stats.activeRx} meta={selectedPetId ? 'For active pet' : 'All pets'} />
@@ -232,10 +258,11 @@ export default function DashboardPage() {
             <QuickAction href="/prescriptions" title="Track prescriptions" desc="Record medications and visit/medical history." />
             <QuickAction href="/ai-assistant" title="Ask the AI assistant" desc="Use build.nvidia or OpenRouter with pet context." />
           </div>
-          <div className="notice notice-accent" style={{ marginTop: 18 }}>
-            The AI assistant provides general, non-diagnostic guidance only. For urgent symptoms or emergencies, contact a veterinarian or emergency clinic immediately.
-          </div>
         </div>
+      </div>
+
+      <div className="disclaimer" role="note">
+        <strong style={{ color: 'var(--text)' }}>Non-diagnostic disclaimer:</strong> The AI assistant provides general guidance only. For urgent symptoms or emergencies, contact a veterinarian or emergency clinic immediately.
       </div>
     </div>
   );
@@ -253,13 +280,13 @@ function StatCard({ label, value, meta }) {
 
 function QuickAction({ href, title, desc }) {
   return (
-    <Link href={href} className="card" style={{ padding: 14, display: 'block', borderColor: '#262E39', background: '#141920' }}>
+    <Link href={href} className="card" style={{ padding: 16, display: 'block', background: 'var(--surface-raised)', textDecoration: 'none' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}>
         <div>
-          <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>{title}</div>
-          <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{desc}</div>
+          <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4, color: 'var(--text)' }}>{title}</div>
+          <div style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.6 }}>{desc}</div>
         </div>
-        <span style={{ color: '#E07A7E', fontSize: 16, lineHeight: 1 }} aria-hidden="true">→</span>
+        <span style={{ color: 'var(--accent-text)', fontSize: 16, lineHeight: 1, marginTop: 2 }} aria-hidden="true">→</span>
       </div>
     </Link>
   );

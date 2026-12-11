@@ -1,4 +1,4 @@
-﻿'use client';
+"use client";
 
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -17,45 +17,68 @@ export default function DashboardLayout({ children }) {
   const pathname = usePathname();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem('aivet_sidebar_collapsed');
+      setCollapsed(stored === '1');
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try { localStorage.setItem('aivet_sidebar_collapsed', collapsed ? '1' : '0'); } catch {}
+  }, [collapsed]);
+
+  useEffect(() => { setMobileOpen(false); }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e) => { if (e.key === 'Escape') setMobileOpen(false); };
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+  }, [mobileOpen]);
 
   useEffect(() => {
     let mounted = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
     (async () => {
       try {
-        const res = await fetch('/api/auth/me', { cache: 'no-store' });
-        if (!res.ok) {
-          router.replace('/login');
-          return;
-        }
-        const data = await res.json();
-        if (mounted) setUser(data.user);
+        const res = await fetch('/api/auth/me', { cache: 'no-store', signal: controller.signal });
+        if (!mounted) return;
+        if (!res.ok) { router.replace('/login'); return; }
+        const data = await res.json().catch(() => ({}));
+        if (mounted) setUser(data.user || null);
       } catch {
-        router.replace('/login');
+        // If auth check fails (network/server), send user to login instead of hanging on a blank screen.
+        // Only redirect while this effect is still active. Under React Strict Mode
+        // the first effect is aborted during cleanup, and that abort must NOT
+        // send the user back to /login right after a successful sign-in.
+        if (mounted) router.replace('/login');
       } finally {
+        clearTimeout(timeout);
         if (mounted) setLoading(false);
       }
     })();
-    return () => { mounted = false; };
+    return () => { mounted = false; clearTimeout(timeout); controller.abort(); };
   }, [router]);
 
   async function handleLogout() {
-    try {
-      await fetch('/api/auth/logout', { method: 'POST' });
-    } finally {
-      router.replace('/login');
-      router.refresh();
-    }
+    try { await fetch('/api/auth/logout', { method: 'POST' }); }
+    finally { router.replace('/login'); router.refresh(); }
   }
 
   async function handleSwitchOwner(userId) {
-    const res = await fetch('/api/auth/switch', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId }),
-    });
-    if (res.ok) {
-      // Reload to re-fetch all owner-scoped data and keep UI consistent.
-      window.location.href = '/dashboard';
+    try {
+      const res = await fetch('/api/auth/switch', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId }),
+      });
+      if (res.ok) window.location.href = '/dashboard';
+    } catch {
+      // no-op: stay on current page
     }
   }
 
@@ -63,32 +86,55 @@ export default function DashboardLayout({ children }) {
 
   if (loading) {
     return (
-      <div className="app-shell">
+      <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''}`} style={{ minHeight: '100vh', background: '#0B0D10', color: '#F3F5F8' }}>
         <aside className="sidebar">
           <div className="sidebar-brand">
             <span className="brand-mark" aria-hidden="true">V</span>
-            <div>
-              <div className="brand-name" style={{ fontSize: 15 }}>AI Vet Task</div>
-              <div className="brand-sub">Owner portal</div>
-            </div>
+            <div><div className="brand-name">AI Vet Task</div><div className="brand-sub">Owner portal</div></div>
           </div>
         </aside>
         <main className="main">
-          <div className="topbar"><div className="topbar-title">Loading...</div></div>
-          <div className="content" style={{ color: 'var(--text-muted)' }}>Checking session...</div>
+          <div className="topbar"><div className="topbar-left"><div className="topbar-title">Loading workspace...</div></div></div>
+          <div className="content">
+            <div className="card"><div className="card-body">
+              <div className="skeleton skeleton-title" />
+              <div className="skeleton skeleton-line" style={{ width: '60%' }} />
+              <div className="skeleton skeleton-line" style={{ width: '42%' }} />
+            </div></div>
+          </div>
         </main>
       </div>
     );
   }
 
+  // Defensive fallback: never render a blank screen.
+  if (!user) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#0B0D10', color: '#F3F5F8', padding: 24 }}>
+        <div className="card" style={{ maxWidth: 480, width: '100%' }}>
+          <div className="card-body">
+            <h2 style={{ margin: 0, fontSize: 20 }}>Session required</h2>
+            <p style={{ marginTop: 8, color: '#9AA4B2' }}>Redirecting to sign in...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="app-shell">
-      <Sidebar user={user} onLogout={handleLogout} onSwitchOwner={handleSwitchOwner} />
+    <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''} ${mobileOpen ? 'mobile-nav-open' : ''}`}>
+      <div className="sidebar-backdrop" onClick={() => setMobileOpen(false)} aria-hidden="true" />
+      <Sidebar
+        user={user}
+        onLogout={handleLogout}
+        onSwitchOwner={handleSwitchOwner}
+        collapsed={collapsed}
+        onToggleCollapse={() => setCollapsed((v) => !v)}
+        mobileOpen={mobileOpen}
+        onCloseMobile={() => setMobileOpen(false)}
+      />
       <main className="main">
-        <Topbar
-          title={title}
-          right={<span className="small muted">Signed in as {user?.name || 'owner'}</span>}
-        />
+        <Topbar title={title} onMenu={() => setMobileOpen(true)} />
         <div className="content">{children}</div>
       </main>
     </div>

@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useMemo, useState } from 'react';
 import { formatDateTime } from '@/lib/utils';
@@ -102,6 +102,7 @@ export default function AppointmentsPage() {
     <div>
       <div className="page-header">
         <div>
+          <p style={{ color: 'var(--accent-text)', fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 8 }}>Scheduling</p>
           <h1 className="page-title">Appointments</h1>
           <p className="page-subtitle">Book and manage vet visits for a specific pet.</p>
         </div>
@@ -116,8 +117,10 @@ export default function AppointmentsPage() {
         </div>
       </div>
 
-      {showForm && (
-        <div className="card" style={{ marginBottom: 20 }}>
+      <div className="split-layout">
+        <div className="stack-gap">
+          {showForm ? (
+            <div className="card">
           <div className="card-header">
             <h2 className="card-title">New appointment</h2>
           </div>
@@ -173,7 +176,8 @@ export default function AppointmentsPage() {
             </form>
           </div>
         </div>
-      )}
+          ) : null}
+        </div>
 
       <div className="card">
         <div className="card-header">
@@ -219,7 +223,7 @@ export default function AppointmentsPage() {
                           {a.status !== 'Scheduled' && <button className="btn btn-ghost btn-sm" onClick={() => updateStatus(a.id, 'Scheduled')}>Scheduled</button>}
                           {a.status !== 'Completed' && <button className="btn btn-ghost btn-sm" onClick={() => updateStatus(a.id, 'Completed')}>Complete</button>}
                           {a.status !== 'Cancelled' && <button className="btn btn-ghost btn-sm" onClick={() => updateStatus(a.id, 'Cancelled')}>Cancel</button>}
-                          <button className="btn btn-ghost btn-sm" onClick={() => remove(a.id)} style={{ color: '#D9898C' }}>Delete</button>
+                          <button className="btn btn-ghost btn-sm" onClick={() => remove(a.id)} style={{ color: 'var(--accent-text)' }}>Delete</button>
                         </div>
                       </td>
                     </tr>
@@ -230,6 +234,7 @@ export default function AppointmentsPage() {
           )}
         </div>
       </div>
+    </div>
     </div>
   );
 }

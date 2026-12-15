@@ -6,7 +6,7 @@ import { checkRateLimit, rateLimitError } from '@/lib/server/rateLimit';
 import { asEnum, asTrimmedString } from '@/lib/server/validate';
 
 const TASKS = ['triage_notes', 'care_checklist', 'prescription_explainer'];
-const PROVIDERS = ['nvidia', 'openrouter', 'openai', 'mock'];
+const PROVIDERS = ['nvidia', 'openrouter', 'openai', 'groq'];
 
 export async function GET() {
   const user = await getCurrentUser();

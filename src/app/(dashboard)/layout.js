@@ -150,7 +150,7 @@ export default function DashboardLayout({ children }) {
       />
       <main className="main">
         <Topbar title={title} onMenu={() => setMobileOpen(true)} />
-        <div className="content">{children}</div>
+        <div className={`content ${pathname === '/ai-assistant' ? 'assistant-content' : ''}`}>{children}</div>
       </main>
     </div>
   );

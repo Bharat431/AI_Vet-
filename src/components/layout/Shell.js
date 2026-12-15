@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { useTheme } from '@/components/ui/ThemeProvider';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 
 const navItems = [
@@ -24,7 +23,6 @@ export function Sidebar({ user, onLogout, onSwitchOwner, logoutError, loggingOut
   const [switching, setSwitching] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
-  const { mode, setMode } = useTheme();
 
   useEffect(() => {
     let mounted = true;
@@ -84,23 +82,13 @@ export function Sidebar({ user, onLogout, onSwitchOwner, logoutError, loggingOut
               <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{user?.name || 'Pet Owner'}</div>
               <div className="small muted" style={{ marginTop: 2, wordBreak: 'break-word' }}>{user?.email || ''}</div>
             </div>
-            <div className="popover-section">
-              <div className="popover-label">Appearance</div>
-              <div className="segmented" role="radiogroup" aria-label="Theme mode" style={{ width: '100%' }}>
-                {['system','light','dark'].map((m) => (
-                  <button key={m} type="button" className={`seg-btn ${mode === m ? 'active' : ''}`} style={{ flex: 1, minWidth: 0 }} onClick={() => setMode(m)} aria-pressed={mode===m}>
-                    {m[0].toUpperCase() + m.slice(1)}
-                  </button>
-                ))}
-              </div>
-            </div>
             {profiles.length > 0 && (
-              <div className="popover-section" style={{ paddingTop: 0 }}>
-                <label htmlFor="owner-switcher" className="popover-label" style={{ display: 'block' }}>Switch demo profile</label>
+              <div className="popover-section">
+                <label htmlFor="owner-switcher" className="popover-label" style={{ display: 'block' }}>Switch owner profile</label>
                 <select id="owner-switcher" value={user?.id || ''} onChange={handleSwitch} disabled={switching} style={{ width: '100%', minHeight: 36, fontSize: 12 }}>
                   {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
-                <div className="small muted" style={{ marginTop: 6 }}>Demo/local only.</div>
+                <div className="small muted" style={{ marginTop: 6 }}>Stored in the local app account store.</div>
               </div>
             )}
             <div style={{ padding: 6, borderTop: '1px solid var(--border)', display: 'grid', gap: 4 }}>

@@ -21,6 +21,12 @@ const emptyForm = {
   notes: '',
 };
 
+async function readResponse(res, fallbackMessage) {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || fallbackMessage);
+  return data;
+}
+
 export default function PrescriptionsPage() {
   const [items, setItems] = useState([]);
   const [pets, setPets] = useState([]);
@@ -28,7 +34,9 @@ export default function PrescriptionsPage() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [filterPetId, setFilterPetId] = useState('all');
 
   // AI panel state
@@ -37,7 +45,12 @@ export default function PrescriptionsPage() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
   const [aiSource, setAiSource] = useState('');
-  const [selection, setSelection] = useState({ provider: 'mock', modelId: '', task: 'prescription_explainer' });
+  const [selection, setSelection] = useState({ provider: 'openrouter', modelId: '', task: 'prescription_explainer' });
+
+  function flash(message) {
+    setNotice(message);
+    if (typeof window !== 'undefined') window.setTimeout(() => setNotice(''), 4000);
+  }
 
   async function load() {
     setLoading(true);
@@ -47,18 +60,22 @@ export default function PrescriptionsPage() {
         fetch('/api/pets', { cache: 'no-store' }),
         fetch('/api/models/selection', { cache: 'no-store' }),
       ]);
-      const rData = await rRes.json();
-      const pData = await pRes.json();
+      const [rData, pData] = await Promise.all([
+        readResponse(rRes, 'Could not load records.'),
+        readResponse(pRes, 'Could not load pets.'),
+      ]);
       const sData = sRes.ok ? await sRes.json() : null;
       setItems(rData.prescriptions || []);
       setPets(pData.pets || []);
-      if (sData?.selection) setSelection(sData.selection);
+      if (sData?.selection && sData.selection.provider !== 'mock') setSelection(sData.selection);
 
       const stored = typeof window !== 'undefined' ? localStorage.getItem('aivet_selected_pet_id') : '';
       if (stored) {
         const pet = (pData.pets || []).find((x) => x.id === stored);
         setForm((f) => ({ ...f, petId: stored, petName: pet?.name || '' }));
       }
+    } catch (err) {
+      setError(err.message || 'Could not load records. Please refresh.');
     } finally {
       setLoading(false);
     }
@@ -97,35 +114,52 @@ export default function PrescriptionsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data.error || 'Failed to save record.');
-        return;
-      }
+      await readResponse(res, 'Failed to save record.');
       const keepPet = { petId: form.petId, petName: form.petName };
       setForm({ ...emptyForm, ...keepPet, entryType: form.entryType });
       setShowForm(false);
+      flash('Record saved.');
       await load();
-    } catch {
-      setError('Network error. Please try again.');
+    } catch (err) {
+      setError(err.message || 'Network error. Please try again.');
     } finally {
       setSaving(false);
     }
   }
 
   async function markCompleted(id) {
-    await fetch(`/api/prescriptions/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: 'Completed' }),
-    });
-    await load();
+    setBusyId(id);
+    setError('');
+    try {
+      const res = await fetch(`/api/prescriptions/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'Completed' }),
+      });
+      await readResponse(res, 'Failed to mark record complete.');
+      flash('Record marked completed.');
+      await load();
+    } catch (err) {
+      setError(err.message || 'Could not update record. Please try again.');
+    } finally {
+      setBusyId('');
+    }
   }
 
   async function removeRecord(id) {
     if (!confirm('Delete this record?')) return;
-    await fetch(`/api/prescriptions/${id}`, { method: 'DELETE' });
-    await load();
+    setBusyId(id);
+    setError('');
+    try {
+      const res = await fetch(`/api/prescriptions/${id}`, { method: 'DELETE' });
+      await readResponse(res, 'Failed to delete record.');
+      flash('Record deleted.');
+      await load();
+    } catch (err) {
+      setError(err.message || 'Could not delete record. Please try again.');
+    } finally {
+      setBusyId('');
+    }
   }
 
   // Avoid reading localStorage during render (SSR/hydration). load() restores selected pet into form state.
@@ -139,25 +173,17 @@ export default function PrescriptionsPage() {
     setAiReply('');
     setAiSource('');
     try {
-      const petContext = activePet ? {
-        name: activePet.name,
-        species: activePet.species,
-        breed: activePet.breed,
-        age: activePet.age,
-        weight: activePet.weight,
-        conditions: activePet.allergies,
-        notes: activePet.notes,
-      } : null;
-
+      // The server rebuilds full pet/appointment/record context from the database;
+      // this page only supplies the active pet id and the owner's question.
       const res = await fetch('/api/ai/infer', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          provider: selection?.provider || 'mock',
+          provider: selection?.provider || 'openrouter',
           modelId: selection?.modelId || '',
           task: 'prescription_explainer',
           prompt,
-          petContext,
+          selectedPetId: activePet?.id || '',
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -192,6 +218,9 @@ export default function PrescriptionsPage() {
           </button>
         </div>
       </div>
+
+      {notice ? <div className="alert alert-success" role="status" style={{ marginBottom: 14 }}>{notice}</div> : null}
+      {error ? <div className="alert alert-error" role="alert" style={{ marginBottom: 14 }}>{error}</div> : null}
 
       <div className="grid grid-2" style={{ alignItems: 'start' }}>
         <div>
@@ -356,9 +385,9 @@ export default function PrescriptionsPage() {
                           <td>
                             <div className="row" style={{ gap: 6 }}>
                               {r.status === 'Active' ? (
-                                <button className="btn btn-ghost btn-sm" onClick={() => markCompleted(r.id)}>Complete</button>
+                                <button className="btn btn-ghost btn-sm" disabled={busyId === r.id} onClick={() => markCompleted(r.id)}>Complete</button>
                               ) : null}
-                              <button className="btn btn-ghost btn-sm" onClick={() => removeRecord(r.id)} style={{ color: 'var(--accent-text)' }}>Delete</button>
+                              <button className="btn btn-ghost btn-sm" disabled={busyId === r.id} onClick={() => removeRecord(r.id)} style={{ color: 'var(--accent-text)' }}>Delete</button>
                             </div>
                           </td>
                         </tr>
@@ -374,7 +403,7 @@ export default function PrescriptionsPage() {
         <div className="card">
           <div className="card-header">
             <h2 className="card-title">AI care assistant</h2>
-            <span className="badge badge-accent">{selection?.provider || 'mock'}</span>
+            <span className="badge badge-accent">{selection?.provider || '—'}</span>
           </div>
           <div className="card-body">
             <p className="small muted" style={{ marginTop: 0 }}>
@@ -385,7 +414,7 @@ export default function PrescriptionsPage() {
             </div>
 
             <div className="small muted" style={{ marginBottom: 10 }}>
-              <div><strong style={{ color: 'var(--text-muted)' }}>Active model:</strong> <span className="mono">{selection?.provider || 'mock'} / {selection?.modelId || '(default)'}</span></div>
+              <div><strong style={{ color: 'var(--text-muted)' }}>Active model:</strong> <span className="mono">{selection?.provider || '—'} / {selection?.modelId || '(default)'}</span></div>
               <div style={{ marginTop: 4 }}><strong style={{ color: 'var(--text-muted)' }}>Pet context:</strong> {activePet ? `${activePet.name}${activePet.species ? ` (${activePet.species})` : ''}` : 'No pet selected'}</div>
             </div>
 

@@ -1,26 +1,23 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/server';
-import { getSelection, setSelection, getModelCatalog, getSuggestions } from '@/lib/ai/service';
+import { getSelection, setSelection, getModelCatalog, getSuggestions, getProviderStatus } from '@/lib/ai/service';
 import { getSettings } from '@/lib/data';
 import { readJsonBody, safeErrorMessage } from '@/lib/server/http';
 import { asEnum, asTrimmedString } from '@/lib/server/validate';
 
 const TASKS = ['triage_notes', 'care_checklist', 'prescription_explainer'];
-const PROVIDERS = ['nvidia', 'openrouter', 'openai', 'mock'];
+const PROVIDERS = ['nvidia', 'openrouter', 'openai', 'groq'];
 
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const [selection, catalog, settings] = await Promise.all([getSelection(), getModelCatalog(), getSettings()]);
+  const [selection, catalog, settings] = await Promise.all([getSelection(), getModelCatalog({ refreshIfEmpty: false }), getSettings()]);
   return NextResponse.json({
-    active: {
-      provider: selection.provider,
-      model: selection.modelId,
-      task: selection.task,
-    },
+    active: { provider: selection.provider, model: selection.modelId, task: selection.task },
     selection,
     ...catalog,
+    providers: catalog.providers || getProviderStatus(),
     lastRefreshedAt: settings.ai.lastRefreshedAt || null,
     suggestions: getSuggestions(catalog.catalog),
   });

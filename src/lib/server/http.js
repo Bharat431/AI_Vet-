@@ -49,8 +49,19 @@ export function jsonOk(data, status = 200, headers = {}) {
 }
 
 export function safeErrorMessage(err, fallback = 'Request failed.') {
-  // Never leak internal stack traces or provider secrets.
-  if (err?.status === 429) return err.message || 'Too many requests. Please try again later.';
-  if (err?.status && err.status >= 400 && err.status < 500) return err.message || fallback;
+  // Never leak internal stack traces or provider secrets, but do surface
+  // provider/session errors so the user gets an actionable message.
+  const clean = (value) => String(value || '')
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/(sk-|nvapi-|gsk_)[A-Za-z0-9._-]+/gi, '$1[redacted]')
+    .trim()
+    .slice(0, 500);
+
+  if (err?.publicMessage) return clean(err.publicMessage);
+  if (err?.status === 429) return clean(err.message) || 'Too many requests. Please try again later.';
+  if (err?.code === 'provider_error' || err?.code === 'provider_not_configured' || err?.code === 'rate_limited') {
+    return clean(err.message) || fallback;
+  }
+  if (err?.status && err.status >= 400 && err.status < 500) return clean(err.message) || fallback;
   return fallback;
 }

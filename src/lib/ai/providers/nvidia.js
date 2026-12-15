@@ -12,7 +12,9 @@ const provider = 'nvidia';
 
 // Curated NVIDIA NIM model IDs (chat-capable). This is a safe fallback catalog.
 const CURATED_NVIDIA_MODELS = [
-  { id: 'meta/llama-3.1-70b-instruct', name: 'Llama 3.1 70B Instruct (NVIDIA NIM)', provider },
+  { id: 'meta/llama-3.1-70b-instruct', name: 'Meta Llama 3.1 70B Instruct (NVIDIA NIM)', provider },
+  { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', name: 'NVIDIA Nemotron 3.5 Lightning 30B A3B (NVIDIA NIM)', provider },
+  { id: 'nvidia/nemotron-3.5-bolt-e4b', name: 'NVIDIA Nemotron 3.5 Bolt E4B (NVIDIA NIM)', provider },
   { id: 'meta/llama-3.1-8b-instruct', name: 'Llama 3.1 8B Instruct (NVIDIA NIM)', provider },
   { id: 'meta/llama-3.2-3b-instruct', name: 'Llama 3.2 3B Instruct (NVIDIA NIM)', provider },
   { id: 'mistralai/mistral-large-2-instruct', name: 'Mistral Large 2 Instruct (NVIDIA NIM)', provider },

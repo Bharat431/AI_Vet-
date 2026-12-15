@@ -11,6 +11,18 @@ export default function DashboardPage() {
   const [appointments, setAppointments] = useState([]);
   const [prescriptions, setPrescriptions] = useState([]);
   const [selectedPetId, setSelectedPetId] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    const refresh = () => setRefreshKey((key) => key + 1);
+    const onVisibility = () => { if (document.visibilityState === 'visible') refresh(); };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -49,7 +61,7 @@ export default function DashboardPage() {
       }
     })();
     return () => { mounted = false; };
-  }, []);
+  }, [refreshKey]);
 
   function onSelectPet(id) {
     setSelectedPetId(id);
@@ -110,11 +122,12 @@ export default function DashboardPage() {
       ) : null}
       <div className="page-header">
         <div>
-          <p style={{ color: 'var(--accent-text)', fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 8 }}>Owner dashboard</p>
+          <p className="eyebrow">Owner dashboard</p>
           <h1 className="page-title">Overview</h1>
           <p className="page-subtitle">A clear view of your pets, upcoming visits, and care records.</p>
         </div>
         <div className="row">
+          <button className="btn btn-ghost btn-sm" onClick={() => setRefreshKey((key) => key + 1)} disabled={loading}>Refresh</button>
           <Link href="/appointments" className="btn btn-secondary">Book appointment</Link>
           <Link href="/ai-assistant" className="btn btn-primary">Open AI assistant</Link>
         </div>

@@ -92,7 +92,7 @@ export default function SignupPage() {
             <div className="form-group">
               <label htmlFor="password">Password</label>
               <input id="password" name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={form.password} onChange={onChange} placeholder="At least 8 characters" disabled={loading} />
-              <div className="help-text">Use at least 8 characters. This demo stores credentials locally on this device.</div>
+              <div className="help-text">Use at least 8 characters. Credentials are stored in the local app account store.</div>
             </div>
             <div className="form-row">
               <div className="form-group">

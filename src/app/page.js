@@ -82,7 +82,7 @@ export default function HomePage() {
         </div>
 
         <div style={{ marginTop: 40, paddingTop: 20, borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }} className="small muted">
-          <span>AI Vet Task — demo owner portal</span>
+          <span>AI Vet Task — owner portal</span>
           <span>Local JSON storage. No secrets in client code.</span>
         </div>
       </div>

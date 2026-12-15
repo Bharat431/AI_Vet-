@@ -6,7 +6,7 @@ import { readJsonBody, getClientIp, safeErrorMessage } from '@/lib/server/http';
 import { checkRateLimit, rateLimitError } from '@/lib/server/rateLimit';
 import { asEnum } from '@/lib/server/validate';
 
-const PROVIDERS = ['all', 'nvidia', 'openrouter', 'openai'];
+const PROVIDERS = ['all', 'nvidia', 'openrouter', 'openai', 'groq'];
 
 async function buildResponse() {
   const catalog = await getModelCatalog();

@@ -24,8 +24,13 @@ export async function PUT(request, { params }) {
       if (!name) return NextResponse.json({ error: 'Pet name is required.' }, { status: 400 });
       patch.name = name;
     }
-    if (body.species !== undefined) patch.species = asTrimmedString(body.species, { max: 40 }) ?? '';
+    if (body.category !== undefined || body.species !== undefined) {
+      const category = asTrimmedString(body.category ?? body.species, { max: 40, allowEmpty: true }) ?? '';
+      patch.category = category;
+      patch.species = category;
+    }
     if (body.breed !== undefined) patch.breed = asTrimmedString(body.breed, { max: 60 }) ?? '';
+    if (body.ownerName !== undefined) patch.ownerName = asTrimmedString(body.ownerName, { max: 80 }) ?? '';
     if (body.allergies !== undefined) patch.allergies = asTrimmedString(body.allergies, { max: 200 }) ?? '';
     if (body.notes !== undefined) patch.notes = asTrimmedString(body.notes, { max: 1000 }) ?? '';
     if (body.age !== undefined) {

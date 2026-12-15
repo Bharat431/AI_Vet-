@@ -64,7 +64,13 @@ function speechErrorMessage(error) {
   return 'Speech recognition stopped unexpectedly. Please try again.';
 }
 
-export default function AssistantComposer({ activePet, sending, onSend }) {
+const DEFAULT_QUICK_PROMPTS = [
+  { label: 'Organize symptoms', text: 'Help me organize these symptoms and list red-flag questions to ask my veterinarian.' },
+  { label: 'Explain prescription', text: 'Explain this prescription in plain language, including schedule and what to confirm with the vet.' },
+  { label: 'Care checklist', text: 'Create a practical daily care checklist for my pet based on their profile and recent records.' },
+];
+
+export default function AssistantComposer({ activePet, sending, onSend, quickPrompts }) {
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState([]);
   const [attachmentError, setAttachmentError] = useState('');
@@ -105,8 +111,8 @@ export default function AssistantComposer({ activePet, sending, onSend }) {
     setInput((current) => `${current.trimEnd()}${current.trim() ? ' ' : ''}${transcript}`);
   }
 
-  function addPromptHelper(prompt) {
-    setInput((value) => value.trim() ? `${value.trimEnd()}\n${prompt}` : prompt);
+  function applyQuickPrompt(prompt) {
+    setInput((value) => (value.trim() ? `${value.trimEnd()}\n${prompt}` : prompt));
   }
 
   async function handleFilesSelected(event) {
@@ -369,10 +375,17 @@ export default function AssistantComposer({ activePet, sending, onSend }) {
           <PetIcon />
           {activePet ? `Using ${activePet.name} context` : 'No pet context selected'}
         </span>
-        <div className="composer-prompt-chips" aria-label="Prompt helpers">
-          <button type="button" onClick={() => addPromptHelper('Help me organize these symptoms and identify questions for my veterinarian.')}>Organize symptoms</button>
-          <button type="button" onClick={() => addPromptHelper('Explain this veterinary prescription in plain language.')}>Explain prescription</button>
-          <button type="button" onClick={() => addPromptHelper('Create a practical daily care checklist for my pet.')}>Care checklist</button>
+        <div className="composer-prompt-chips" aria-label="Quick prompts">
+          {(Array.isArray(quickPrompts) && quickPrompts.length ? quickPrompts : DEFAULT_QUICK_PROMPTS).map((chip) => (
+            <button
+              type="button"
+              key={chip.label}
+              onClick={() => applyQuickPrompt(chip.text)}
+              title={chip.text}
+            >
+              {chip.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -439,9 +452,8 @@ export default function AssistantComposer({ activePet, sending, onSend }) {
       </form>
 
       <div className="composer-instructions">
-        Attach up to five TXT, MD, CSV, JSON, PDF, PNG, JPG, or WebP files (5 MB each). Text-file excerpts are included with your prompt; PDF/image contents are not extracted.
-        Use the mic to dictate, then review the transcript before sending. If speech recognition is unavailable, the audio fallback uses the configured OpenAI transcription key.
-        Responses are non-diagnostic; contact a veterinarian for urgent concerns.
+        Enter sends · Shift+Enter adds a new line. Attach up to five TXT, MD, CSV, JSON, PDF, PNG, JPG, or WebP files (5 MB each); text-file excerpts are included with your prompt.
+        Use the mic to dictate and review the transcript before sending. Responses are non-diagnostic; contact a veterinarian for urgent concerns.
       </div>
       {attachmentError ? <div className="composer-status is-error" role="alert">{attachmentError}</div> : null}
       {voiceStatus ? (

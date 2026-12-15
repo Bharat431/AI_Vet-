@@ -2,7 +2,7 @@ import fs from 'fs/promises';
 import path from 'path';
 
 /**
- * Minimal JSON-file data store for local/demo use.
+ * Minimal JSON-file data store for local persisted use.
  * This lets the app run immediately with no external DB.
  *
  * For production, replace this module with a real database (Postgres, etc.)

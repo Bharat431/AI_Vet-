@@ -11,24 +11,24 @@ const USERS_FILE = 'users.json';
 const PETS_FILE = 'pets.json';
 const APPOINTMENTS_FILE = 'appointments.json';
 const PRESCRIPTIONS_FILE = 'prescriptions.json';
+const CHATS_FILE = 'chats.json';
 const SETTINGS_FILE = 'settings.json';
 
 const seedSettings = {
   ai: {
-    // Active selection persisted for the app (single-user demo).
-    // task is included so the UI/API can restore the last-used feature context.
-    activeProvider: process.env.AI_DEFAULT_PROVIDER || 'mock',
+    // Active selection persisted for the app.
+    // Default to a configured real provider; never default to mock.
+    activeProvider: (process.env.AI_DEFAULT_PROVIDER && process.env.AI_DEFAULT_PROVIDER !== 'mock')
+      ? process.env.AI_DEFAULT_PROVIDER
+      : (process.env.OPENROUTER_API_KEY ? 'openrouter' : (process.env.GROQ_API_KEY ? 'groq' : (process.env.NVIDIA_API_KEY ? 'nvidia' : 'openrouter'))),
     activeModel: '',
     activeTask: 'triage_notes',
     // Cached model catalogs per provider (populated by /api/models/refresh).
     modelCatalog: {
       nvidia: [],
       openrouter: [],
+      groq: [],
       openai: [],
-      mock: [
-        { id: 'vet-mock-triage', name: 'Vet Mock (Triage)', provider: 'mock', source: 'mock' },
-        { id: 'vet-mock-general', name: 'Vet Mock (General)', provider: 'mock', source: 'mock' },
-      ],
     },
     lastRefreshedAt: null,
     // Per-provider metadata from the last refresh (source/warnings) for transparency.
@@ -148,8 +148,10 @@ export async function createPet(ownerId, data) {
   const pet = {
     id: uid('pet'),
     ownerId,
+    ownerName: data.ownerName?.trim() || '',
     name: data.name?.trim() || 'Unnamed Pet',
-    species: data.species?.trim() || '',
+    species: data.species?.trim() || data.category?.trim() || '',
+    category: data.category?.trim() || data.species?.trim() || '',
     breed: data.breed?.trim() || '',
     age: data.age ?? '',
     weight: data.weight ?? '',
@@ -170,8 +172,10 @@ export async function updatePet(ownerId, petId, data) {
       updated = {
         ...p,
         ...data,
+        ownerName: data.ownerName?.trim() ?? p.ownerName ?? '',
         name: data.name?.trim() ?? p.name,
-        species: data.species?.trim() ?? p.species,
+        species: data.species?.trim() ?? data.category?.trim() ?? p.species,
+        category: data.category?.trim() ?? data.species?.trim() ?? p.category ?? p.species ?? '',
         breed: data.breed?.trim() ?? p.breed,
         allergies: data.allergies?.trim() ?? p.allergies ?? '',
         notes: data.notes?.trim() ?? p.notes,
@@ -296,6 +300,83 @@ export async function deletePrescription(ownerId, rxId) {
   await updateJsonFile(PRESCRIPTIONS_FILE, [], (items) =>
     items.filter((p) => {
       const match = p.ownerId === ownerId && p.id === rxId;
+      if (match) removed = true;
+      return !match;
+    })
+  );
+  return removed;
+}
+
+// ---------- AI chat history ----------
+function summarizeChat(chat) {
+  const firstUser = (chat.messages || []).find((m) => m.role === 'user');
+  return {
+    id: chat.id,
+    title: chat.title || 'New chat',
+    preview: String(firstUser?.content || '').replace(/\s+/g, ' ').trim().slice(0, 90),
+    messageCount: Array.isArray(chat.messages) ? chat.messages.length : 0,
+    provider: chat.provider || '',
+    model: chat.model || '',
+    task: chat.task || '',
+    createdAt: chat.createdAt || '',
+    updatedAt: chat.updatedAt || '',
+  };
+}
+
+export async function listChatsByOwner(ownerId) {
+  const chats = await readJsonFile(CHATS_FILE, []);
+  return chats
+    .filter((c) => c.ownerId === ownerId)
+    .map(summarizeChat)
+    .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+}
+
+export async function getChatById(ownerId, chatId) {
+  const chats = await readJsonFile(CHATS_FILE, []);
+  return chats.find((c) => c.ownerId === ownerId && c.id === chatId) || null;
+}
+
+export async function createChat(ownerId, data) {
+  const now = new Date().toISOString();
+  const chat = {
+    id: uid('cht'),
+    ownerId,
+    title: String(data.title || 'New chat').slice(0, 100),
+    messages: Array.isArray(data.messages) ? data.messages : [],
+    provider: data.provider || '',
+    model: data.model || '',
+    task: data.task || 'triage_notes',
+    selectedPetId: data.selectedPetId || '',
+    createdAt: now,
+    updatedAt: now,
+  };
+  await updateJsonFile(CHATS_FILE, [], (items) => [...items, chat]);
+  return chat;
+}
+
+export async function updateChat(ownerId, chatId, data) {
+  let updated = null;
+  await updateJsonFile(CHATS_FILE, [], (items) =>
+    items.map((chat) => {
+      if (chat.ownerId !== ownerId || chat.id !== chatId) return chat;
+      updated = {
+        ...chat,
+        ...data,
+        messages: data.messages !== undefined ? data.messages : chat.messages,
+        title: data.title !== undefined ? String(data.title).slice(0, 100) : chat.title,
+        updatedAt: new Date().toISOString(),
+      };
+      return updated;
+    })
+  );
+  return updated;
+}
+
+export async function deleteChat(ownerId, chatId) {
+  let removed = false;
+  await updateJsonFile(CHATS_FILE, [], (items) =>
+    items.filter((chat) => {
+      const match = chat.ownerId === ownerId && chat.id === chatId;
       if (match) removed = true;
       return !match;
     })
